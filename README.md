@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Claude Dashboard
 
-## Getting Started
+A personal web dashboard to monitor [Claude Code](https://claude.ai/code) usage. Reads local files from `~/.claude/` — no Anthropic API key or internet connection required.
 
-First, run the development server:
+## Features
+
+- **Overview stats** — sessions, messages, context tokens, cache hit %, plus a full token breakdown (input / output / cache write / cache read), all filterable by date range
+- **Date filter** — defaults to Today; presets: Today, Yesterday, 7 days, 30 days, 90 days, Custom, All time
+- **Daily Activity Chart** — bar chart of messages / sessions / tool calls per day
+- **Tokens by Model** — donut chart with per-slice percentage labels, showing token distribution across Claude models
+- **Activity Heatmap** — hour-of-day usage grid (timezone-aware, local time)
+- **Cache Efficiency** — stacked bar showing fresh input vs cache-created vs cache-read per model
+- **5-Hour & Weekly Window Gauge** — live countdown to rate-limit reset with token usage bar; supports manual time override and token-limit calibration from the Claude app
+- **Projects Table** — sortable table of all projects with token usage, cache %, last active, and model badges
+- **Sessions List** — recent sessions with first prompt, duration, message count, model, and git branch
+- **Real-time updates** — SSE stream via `chokidar` pushes fresh data within ~500ms of any file change in `~/.claude/`
+
+## Prerequisites
+
+- Node.js 18+
+- [Claude Code](https://claude.ai/code) installed and used at least once (so `~/.claude/` exists)
+
+## Setup
 
 ```bash
+git clone <this-repo>
+cd claude-dashboard
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commands
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run dev      # Start dev server (hot reload)
+npm run build    # Production build
+npm run start    # Start production server
+npm run lint     # ESLint check
+```
 
-## Learn More
+## Data Sources
 
-To learn more about Next.js, take a look at the following resources:
+All data is read locally — nothing is sent over the network.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| File | Used for |
+|------|----------|
+| `~/.claude/stats-cache.json` | Overview stats, daily activity, model usage, hour counts |
+| `~/.claude/projects/[slug]/*.jsonl` | Per-message token data; 5-hour / weekly rolling window |
+| `~/.claude/projects/[slug]/sessions-index.json` | Session metadata (summary, first prompt, message count) |
+| `~/.claude/dashboard-config.json` | Persisted token limits from calibration |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 5-Hour & Weekly Window Gauge
 
-## Deploy on Vercel
+The gauges track Claude's rate-limit windows. Each card shows:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Token breakdown (input / output / cache write / cache read) for the window
+- A progress bar and countdown timer once a token limit is calibrated
+- **Set time** — manually enter the remaining reset time shown in the Claude app (Settings → Usage)
+- **Calibrate** — enter the % used shown in the Claude app to calculate and persist your exact token limit in `~/.claude/dashboard-config.json`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tech Stack
+
+- **Next.js 14** (App Router) + **TypeScript** — API routes read local files via `fs`; no separate backend
+- **Tailwind CSS** + **shadcn/ui** — Card, Badge, Table primitives
+- **Recharts** — all charts
+- **chokidar** — file watching for SSE real-time updates
